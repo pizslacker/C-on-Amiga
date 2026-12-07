@@ -1,18 +1,51 @@
 #!/usr/bin/env bash
 #
-# Wrapper-script for VBCC compiler > AmigaOS binaries.
+# Wrapper script for VBCC compiler -> AmigaOS binaries.
 #
-if [ "$1" != "" ] && [ "$2" != "" ]; then
-   echo "Executing: vc +kick13 -c99 -I$NDK_INC $1 -lamiga -lauto -o $2"
-   vc +kick13 -c99 -I$NDK_INC "$1" -lamiga -lauto -o "$2"
-   if [ "$?" == "0" ]; then
-      echo "Compile succeeded!"
-      exit 0;
-   else
-      echo "Compile failed. See error(s) for details."
-      exit 1;
-   fi
+set -euo pipefail
+
+usage() {
+    echo "Usage: $(basename "$0") <input.c> <output_binary> [extra_vc_flags...]" >&2
+    exit 1
+}
+
+# Require at least input and output arguments
+[[ $# -lt 2 ]] && usage
+
+input="$1"
+output="$2"
+shift 2
+
+# Sanity checks
+if [[ ! -f "$input" ]]; then
+    echo "Error: Input file '$input' not found." >&2
+    exit 1
+fi
+
+if ! command -v vc >/dev/null 2>&1; then
+    echo "Error: 'vc' compiler not found in PATH." >&2
+    exit 1
+fi
+
+if [[ -z "${NDK_INC:-}" ]]; then
+    echo "Error: NDK_INC environment variable is not set." >&2
+    exit 1
+fi
+
+cmd=(
+    vc +kick13 -c99
+    "-I${NDK_INC}"
+    "$input"
+    -lamiga -lauto
+    "$@"
+    -o "$output"
+)
+
+echo "Executing: ${cmd[*]}"
+
+if "${cmd[@]}"; then
+    echo "Compile succeeded: $output"
 else
-   echo "Missing input / output names!"
-   exit 1;
+    echo "Compile failed. See error(s) for details." >&2
+    exit 1
 fi
